@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run gpu_demo.py IMAGE_A IMAGE_B {or,and} from a Cadence/XQuartz shell."""
+"""Run the GPU image demo or measure x-displacement with --dist-in 1."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -20,7 +20,6 @@ NETLIST_CONFIG = PROJECT_DIR / ".gpu_demo_netlist"
 A_ROW_ADDRESSES = tuple(range(8))
 B_ROW_ADDRESSES = tuple(range(8, 16))
 LOAD_EDGE_RISING = True
-LOGIC_MODE_DIST_IN = 0  # dist_in=1 selects distance calculation.
 OP_CODES = {"or": 0, "and": 1}  # select_in, assuming direct connection to ALU S.
 PROCESS_LATENCY_CYCLES = 0  # Expected: chunk 0 on the first post-load clock.
 OUTPUT_BUS_BY_ROW = tuple(range(1, 9))
@@ -43,6 +42,8 @@ OUTPUT_SIGNALS = tuple(
     for bus in OUTPUT_BUS_BY_ROW
     for bit in (range(8) if LEFT_PIXEL_IS_LSB else range(7, -1, -1))
 )
+
+DISTANCE_SIGNALS = tuple(f"/dist<{bit}>" for bit in range(4))
 
 SPECTRE_COMMAND = [
     "spectre", "input.scs", "+escchars", "+log", "../psf/spectre.out",
@@ -71,7 +72,7 @@ def sample_schedule():
     return [(first_cycle + cycle) * CYCLE_NS + SAMPLE_OFFSET_NS for cycle in range(FRAMES)]
 
 
-def write_vectors(path, image_a, image_b, operation):
+def write_vectors(path, image_a, image_b, operation, dist_in=0):
     import numpy as np
 
     addresses = (*A_ROW_ADDRESSES, *B_ROW_ADDRESSES)
@@ -107,18 +108,18 @@ def write_vectors(path, image_a, image_b, operation):
             pixels = pixels[::-1]
         payload = [*(address >> bit & 1 for bit in range(4)), *pixels]
         for offset, clock in ((0, idle_clock), (CYCLE_NS // 2, active_clock)):
-            values = [*payload, clock, LOGIC_MODE_DIST_IN, OP_CODES[operation]]
+            values = [*payload, clock, dist_in, OP_CODES[operation]]
             lines.append(f"{cycle * CYCLE_NS + offset} " + " ".join(map(str, values)))
     path.write_text("\n".join(lines) + "\n", encoding="ascii")
 
 
-def write_ocean(path, samples_path, psf_dir, sample_times_ns):
+def write_ocean(path, samples_path, psf_dir, sample_times_ns, signals):
     # JSON quoting provides double-quoted strings and escapes for SKILL paths.
     lines = [
         f"openResults({json.dumps(str(psf_dir.resolve()), ensure_ascii=False)})",
         "selectResult('tran)",
     ]
-    for bit, name in enumerate(OUTPUT_SIGNALS):
+    for bit, name in enumerate(signals):
         lines.extend([
             f"wave{bit} = v({json.dumps(name)})",
             f'unless(wave{bit} error("Missing saved waveform {name}"))',
@@ -127,32 +128,26 @@ def write_ocean(path, samples_path, psf_dir, sample_times_ns):
     lines.append('unless(port error("Could not open sample output"))')
     for ns in sample_times_ns:
         lines.append(f'fprintf(port "{ns}")')
-        for bit in range(len(OUTPUT_SIGNALS)):
+        for bit in range(len(signals)):
             lines.append(f'fprintf(port " %.12g" value(wave{bit} {ns}e-9))')
         lines.append(r'fprintf(port "\n")')
     lines.extend(["close(port)", "exit()"])
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def read_samples(path, sample_times_ns):
+def read_samples(path, sample_times_ns, signals):
     import numpy as np
 
     if not path.is_file():
         raise ValueError(f"OCEAN did not create {path}. Check ocean.log.")
     data = np.loadtxt(path, ndmin=2)
     if (
-        data.shape != (len(sample_times_ns), len(OUTPUT_SIGNALS) + 1)
+        data.shape != (len(sample_times_ns), len(signals) + 1)
         or not np.isfinite(data).all()
         or not np.array_equal(data[:, 0], sample_times_ns)
     ):
         raise ValueError(f"Expected {len(sample_times_ns)} complete snapshots at {sample_times_ns} ns in {path}.")
-    snapshots = (data[:, 1:] >= OUTPUT_THRESHOLD).astype(np.uint8)
-    # The output registers supply all 64 bits. Reveal each two-row slice
-    # from the snapshot taken after its corresponding processing cycle.
-    return np.stack([
-        snapshot[cycle * LANES:(cycle + 1) * LANES]
-        for cycle, snapshot in enumerate(snapshots)
-    ])
+    return (data[:, 1:] >= OUTPUT_THRESHOLD).astype(np.uint8)
 
 
 def show_demo(image_a, image_b, operation, source_dir):
@@ -249,7 +244,7 @@ def resolve_netlist():
     )
 
 
-def prepare_deck(deck, sample_times):
+def prepare_deck(deck, sample_times, signals):
     """Configure a private copy of the ADE Spectre input deck."""
     source = deck.read_text()
     # Keep transient options such as errpreset and maxstep in a standard ADE deck.
@@ -283,7 +278,7 @@ def prepare_deck(deck, sample_times):
     output_nodes = [
         signal.lstrip("/").replace("/", ".")
         .replace("<", r"\<").replace(">", r"\>")
-        for signal in OUTPUT_SIGNALS
+        for signal in signals
     ]
     deck.write_text(
         "".join(statements)
@@ -292,21 +287,24 @@ def prepare_deck(deck, sample_times):
     )
 
 
-def run_simulation(source_dir, image_a, image_b, operation, sample_times):
+def run_simulation(source_dir, image_a, image_b, operation, sample_times, dist_in=0):
     import numpy as np
 
     runs = PROJECT_DIR / "demo_run"
     runs.mkdir(exist_ok=True)
-    run_dir = Path(mkdtemp(prefix=f"{operation}-", dir=runs))
+    mode = "dist" if dist_in else operation
+    run_dir = Path(mkdtemp(prefix=f"{mode}-", dir=runs))
     netlist_dir = run_dir / "netlist"
     psf_dir = run_dir / "psf"
     psf_dir.mkdir()
     shutil.copytree(source_dir, netlist_dir)
-    prepare_deck(netlist_dir / "input.scs", sample_times)
-    write_vectors(netlist_dir / VEC_NAME, image_a, image_b, operation)
-    samples = run_dir / "pixel_samples.txt"
-    ocean_script = run_dir / "sample_y.ocn"
-    write_ocean(ocean_script, samples, psf_dir, sample_times)
+    signals = DISTANCE_SIGNALS if dist_in else OUTPUT_SIGNALS
+    prepare_deck(netlist_dir / "input.scs", sample_times, signals)
+    write_vectors(netlist_dir / VEC_NAME, image_a, image_b, operation, dist_in)
+    samples = run_dir / ("distance_samples.txt" if dist_in else "pixel_samples.txt")
+    ocean_script = run_dir / ("sample_dist.ocn" if dist_in else "sample_y.ocn")
+    read_times = sample_times[-1:] if dist_in else sample_times
+    write_ocean(ocean_script, samples, psf_dir, read_times, signals)
 
     print(f"Using testbench {source_dir}", flush=True)
     print(f"Run files: {run_dir}", flush=True)
@@ -318,8 +316,16 @@ def run_simulation(source_dir, image_a, image_b, operation, sample_times):
             cwd=netlist_dir, stdout=log, stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL, check=True,
         )
-    output = read_samples(samples, sample_times)
+    snapshots = read_samples(samples, read_times, signals)
     print(f"Saved samples: {samples}", flush=True)
+    if dist_in:
+        return sum(int(bit) << index for index, bit in enumerate(snapshots[0]))
+
+    # Reveal each two-row slice from its corresponding processing cycle.
+    output = np.stack([
+        snapshot[cycle * LANES:(cycle + 1) * LANES]
+        for cycle, snapshot in enumerate(snapshots)
+    ])
     expected = image_a | image_b if operation == "or" else image_a & image_b
     differences = np.count_nonzero(output.ravel() != expected.ravel())
     if differences:
@@ -337,6 +343,10 @@ def main():
         "--vectors-only", action="store_true",
         help="generate demo_run/gpu_input.vec without launching the simulator",
     )
+    parser.add_argument(
+        "--dist-in", type=int, choices=(0, 1), default=0,
+        help="set dist_in to 0 for image operations or 1 for distance",
+    )
     parser.add_argument("image_a", nargs="?")
     parser.add_argument("image_b", nargs="?")
     parser.add_argument("operation", nargs="?", type=str.lower, choices=OP_CODES)
@@ -352,22 +362,32 @@ def main():
         NETLIST_CONFIG.write_text(str(directory) + "\n")
         print(f"Saved GPU netlist directory: {directory}")
         return
-    if not all((args.image_a, args.image_b, args.operation)):
-        parser.error("provide IMAGE_A IMAGE_B and or/and")
+    if not (args.image_a and args.image_b):
+        parser.error("provide IMAGE_A and IMAGE_B")
+    if not args.dist_in and args.operation is None:
+        parser.error("provide or/and for image mode")
+    operation = args.operation or "or"
 
     image_dir = PROJECT_DIR / "images"
     names = [Path(args.image_a), Path(args.image_b)]
     if any(name.name != str(name) for name in names):
         parser.error("provide filenames from the images directory")
     image_a, image_b = (load_image(image_dir / name) for name in names)
+    if args.dist_in and (image_a.sum() != 1 or image_b.sum() != 1):
+        parser.error("distance mode requires exactly one white pixel per image")
     if args.vectors_only:
         run_dir = PROJECT_DIR / "demo_run"
         run_dir.mkdir(exist_ok=True)
         vector = run_dir / VEC_NAME
-        write_vectors(vector, image_a, image_b, args.operation)
+        write_vectors(vector, image_a, image_b, operation, args.dist_in)
         print(f"Wrote {vector}")
         return
-    show_demo(image_a, image_b, args.operation, resolve_netlist())
+    source_dir = resolve_netlist()
+    if args.dist_in:
+        displacement = run_simulation(source_dir, image_a, image_b, operation, sample_schedule(), args.dist_in)
+        print(f"x-displacement: {displacement}")
+    else:
+        show_demo(image_a, image_b, operation, source_dir)
 
 
 if __name__ == "__main__":
