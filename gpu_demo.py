@@ -31,6 +31,7 @@ LOGIC_HIGH = 1.1
 OUTPUT_THRESHOLD = 0.55
 CYCLE_NS = 10
 SAMPLE_OFFSET_NS = 9
+SAMPLE_DELAY_CYCLES = 1
 EDGE_NS = 0.1
 FRAME_MS = 850
 IMAGE_SIZE = 8
@@ -68,7 +69,7 @@ def load_image(path):
 
 def sample_schedule():
     writes = len(A_ROW_ADDRESSES) + len(B_ROW_ADDRESSES)
-    first_cycle = writes + PROCESS_LATENCY_CYCLES
+    first_cycle = writes + PROCESS_LATENCY_CYCLES + SAMPLE_DELAY_CYCLES
     return [(first_cycle + cycle) * CYCLE_NS + SAMPLE_OFFSET_NS for cycle in range(FRAMES)]
 
 
@@ -110,6 +111,9 @@ def write_vectors(path, image_a, image_b, operation, dist_in=0):
         for offset, clock in ((0, idle_clock), (CYCLE_NS // 2, active_clock)):
             values = [*payload, clock, dist_in, OP_CODES[operation]]
             lines.append(f"{cycle * CYCLE_NS + offset} " + " ".join(map(str, values)))
+    # End the final pulse and hold the clock idle through the delayed read.
+    values = [*payload, idle_clock, dist_in, OP_CODES[operation]]
+    lines.append(f"{total_cycles * CYCLE_NS} " + " ".join(map(str, values)))
     path.write_text("\n".join(lines) + "\n", encoding="ascii")
 
 
