@@ -66,10 +66,17 @@ If `DISPLAY` is blank, open XQuartz and reconnect to your usual Cadence SSH host
 
 Run the demo after `--setup` prints `Saved GPU netlist directory: ...`.
 
+To perform an OR or AND operation between two images, run the following command, where imageA.ong and imageB.png are the input images and the last argument (or in this example) is the desired computation.
 ```bash
 cd /home/mmk91/workspace/ECE539
 env -u PYTHONPATH -u PYTHONHOME MPLBACKEND=TkAgg \
   "$HOME/gpu-demo-env/bin/python" gpu_demo.py imageA.png imageB.png or
+```
+
+To perform a distance calculation, run the following command, where distanceA.png and distanceB.png are the input images, and dist-in is set to
+```bash
+env -u PYTHONPATH -u PYTHONHOME "$HOME/gpu-demo-env/bin/python" \
+  gpu_demo.py distanceA.png distanceB.png --dist-in 1
 ```
 
 Python generates `gpu_input.vec` and adds it to a copy of `input.scs` before launching Spectre. The display window opens automatically and reveals the simulated output two rows at a time after the results are ready.
