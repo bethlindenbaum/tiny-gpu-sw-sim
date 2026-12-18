@@ -112,3 +112,68 @@ cat /home/mmk91/workspace/ECE539/demo_run/or-ybbaoy8s/netlist/gpu_input.vec
 ```
 
 Use the run directory printed by the terminal in place of the example run directories above.
+
+---
+
+# Tiny GPU for binary image processing
+
+[View the final project slides (PDF, 14 MB)](docs/tiny-gpu-presentation.pdf)
+
+**Duke University · ECE 539 CMOS VLSI**
+
+Beth Lindenbaum, Aashika Jagadeesh, and Mia Kaarls
+
+We designed a custom CMOS processor that takes two 8×8 black-and-white images and produces either a new image or a 4-bit horizontal displacement. The design uses 16 parallel 1-bit arithmetic logic units (ALUs) to process two rows at a time. That lets the same hardware cover all 64 pixel positions in four processing cycles.
+
+This repository contains the Python simulation driver and example images. Running the circuit simulation also requires the Cadence testbench netlist described above. The schematics and physical layout are separate from this repository.
+
+## What the GPU computes
+
+A white pixel represents 1 and a black pixel represents 0.
+
+| Operation | Inputs | Result |
+| --- | --- | --- |
+| OR | Two binary images | A pixel is white wherever either image is white. |
+| AND | Two binary images | A pixel is white only where both images are white. This lets one image act as a mask. |
+| Horizontal displacement | One white pixel per image | The circuit subtracts the two column coordinates. Vertical movement does not affect the result. |
+
+For example, [imageA.png](images/imageA.png) and [imageB.png](images/imageB.png) contain opposite halves of a smiley face. OR combines them into a complete face. AND gives an all-black image because the white pixels never overlap.
+
+```text
+Image A     Image B     A OR B
+..##....    ....##..    ..####..
+.#......    ......#.    .#....#.
+#.#.....    .....#.#    #.#..#.#
+#.......    .......#    #......#
+#.#.....    .....#.#    #.#..#.#
+#..#....    ....#..#    #..##..#
+.#......    ......#.    .#....#.
+..##....    ....##..    ..####..
+```
+
+<img src="docs/smiley-or.png" width="280" alt="8×8 smiley formed by combining the left and right halves with bitwise OR">
+
+*OR output shown with inverted colors. Black squares correspond to the `#` pixels (logic 1) above.*
+
+In [distanceA.png](images/distanceA.png) and [distanceB.png](images/distanceB.png), the white pixel moves from (2, 2) to (6, 6), counting from zero. The horizontal displacement is **4 pixels**. The demo prints the result in the terminal.
+
+## Hardware architecture
+
+![Two input memories feed 16 parallel ALUs through multiplexers and a separate displacement circuit.](docs/gpu-architecture.png)
+
+1. **Load the images.** An 8-bit input bus carries one row per clock cycle. A 4-to-16 decoder selects one of sixteen 8-bit registers. Addresses 0–7 store image A and 8–15 store image B. After 16 cycles, `mem_ready` signals that both images are available.
+2. **Select two rows per image.** A 2-bit counter drives 32 four-input multiplexers built from cascaded pass-transistor multiplexers. Each cycle, the multiplexers route 16 matching pixel pairs to the ALUs.
+3. **Compute and store the image.** All 16 ALUs share one operation select signal (`select_in=0` for OR and `select_in=1` for AND). Eight 8-bit output registers hold the completed image.
+4. **Compute displacement in distance mode.** With `dist_in=1`, a 16-to-3 encoder maps the active pixel in each two-row group to one of eight columns. Two registers capture the column coordinates. A NAND-based 4-bit carry-lookahead adder performs subtraction, and a separate 4-bit register stores the result.
+
+## Circuit design and verification
+
+We built transistor-level schematics and layouts in Cadence Virtuoso, simulated the circuits with Spectre, and inspected waveforms in ADE. We tested individual blocks before integrating the GPU, including overflow and non-overflow cases for the carry-lookahead adder. Physical verification included design rule checks (DRC) and layout-versus-schematic checks (LVS).
+
+The final GPU layout occupied **52 µm²**. The team reported **3 GHz for the input memory** after parasitic extraction (PEX). The full GPU demo uses a 10 ns clock period (100 MHz) for its test vectors.
+
+### How the demo checks the hardware
+
+[The Python driver](gpu_demo.py) converts the input images into Spectre vectors and runs a transient simulation on a copy of the Virtuoso netlist. An OCEAN script samples the output voltages. Python interprets voltages at or above 0.55 V as logic 1 and reconstructs two rows from each processing cycle.
+
+For AND and OR, the driver independently computes the expected image with NumPy and reports any mismatches across all 64 pixels. The displayed image comes from the simulated circuit outputs. In distance mode, the driver reads the four output bits from the final sample and prints their unsigned value.
