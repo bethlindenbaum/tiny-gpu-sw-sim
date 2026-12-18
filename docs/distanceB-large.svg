@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1920" viewBox="0 0 960 960">
+<title>distanceB.png enlarged</title>
+<rect width="960" height="960" fill="#111"/>
+<rect x="720" y="720" width="120" height="120" fill="white"/>
+<path d="M0 0V960M0 0H960M120 0V960M0 120H960M240 0V960M0 240H960M360 0V960M0 360H960M480 0V960M0 480H960M600 0V960M0 600H960M720 0V960M0 720H960M840 0V960M0 840H960M960 0V960M0 960H960" stroke="#888" stroke-width="2"/>
+</svg>

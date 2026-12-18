@@ -139,6 +139,10 @@ A white pixel represents 1 and a black pixel represents 0.
 
 For example, [imageA.png](images/imageA.png) and [imageB.png](images/imageB.png) contain opposite halves of a smiley face. OR combines them into a complete face. AND gives an all-black image because the white pixels never overlap.
 
+| imageA.png | imageB.png |
+| :---: | :---: |
+| <a href="docs/imageA-large.svg"><img src="docs/imageA-large.svg" width="320" alt="imageA.png enlarged"></a> | <a href="docs/imageB-large.svg"><img src="docs/imageB-large.svg" width="320" alt="imageB.png enlarged"></a> |
+
 ```text
 Image A     Image B     A OR B
 ..##....    ....##..    ..####..
@@ -158,6 +162,10 @@ Image A     Image B     A OR B
 [Watch the smiley OR computation (MOV, 45 MB)](docs/gpu_sim_recording_correct.mov)
 
 In [distanceA.png](images/distanceA.png) and [distanceB.png](images/distanceB.png), the white pixel moves from (2, 2) to (6, 6), counting from zero. The horizontal displacement is **4 pixels**. The demo prints the result in the terminal.
+
+| distanceA.png | distanceB.png |
+| :---: | :---: |
+| <a href="docs/distanceA-large.svg"><img src="docs/distanceA-large.svg" width="320" alt="distanceA.png enlarged"></a> | <a href="docs/distanceB-large.svg"><img src="docs/distanceB-large.svg" width="320" alt="distanceB.png enlarged"></a> |
 
 [Watch the horizontal displacement calculation (MOV, 43 MB)](docs/gpu_distance_recording.mov)
 
