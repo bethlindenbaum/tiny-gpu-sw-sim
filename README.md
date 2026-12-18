@@ -155,7 +155,11 @@ Image A     Image B     A OR B
 
 *OR output shown with inverted colors. Black squares correspond to the `#` pixels (logic 1) above.*
 
+[Watch the smiley OR computation (MOV, 45 MB)](docs/gpu_sim_recording_correct.mov)
+
 In [distanceA.png](images/distanceA.png) and [distanceB.png](images/distanceB.png), the white pixel moves from (2, 2) to (6, 6), counting from zero. The horizontal displacement is **4 pixels**. The demo prints the result in the terminal.
+
+[Watch the horizontal displacement calculation (MOV, 43 MB)](docs/gpu_distance_recording.mov)
 
 ## Hardware architecture
 
