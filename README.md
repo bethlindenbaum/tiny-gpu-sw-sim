@@ -155,9 +155,9 @@ Image A     Image B     A OR B
 ..##....    ....##..    ..####..
 ```
 
-<img src="docs/smiley-or.png" width="280" alt="8×8 smiley formed by combining the left and right halves with bitwise OR">
+<a href="docs/smiley-or.svg"><img src="docs/smiley-or.svg" width="320" alt="A white smiley on a black 8×8 grid"></a>
 
-*OR output shown with inverted colors. Black squares correspond to the `#` pixels (logic 1) above.*
+*Bitwise OR of imageA.png and imageB.png. Each white square represents a 1 in either input.*
 
 [Watch the smiley OR computation (MOV, 45 MB)](docs/gpu_sim_recording_correct.mov)
 

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1920" viewBox="0 0 960 960">
+<title>Bitwise OR of imageA.png and imageB.png</title>
+<rect width="960" height="960" fill="#111"/>
+<rect x="240" y="0" width="120" height="120" fill="white"/>
+<rect x="360" y="0" width="120" height="120" fill="white"/>
+<rect x="480" y="0" width="120" height="120" fill="white"/>
+<rect x="600" y="0" width="120" height="120" fill="white"/>
+<rect x="120" y="120" width="120" height="120" fill="white"/>
+<rect x="720" y="120" width="120" height="120" fill="white"/>
+<rect x="0" y="240" width="120" height="120" fill="white"/>
+<rect x="240" y="240" width="120" height="120" fill="white"/>
+<rect x="600" y="240" width="120" height="120" fill="white"/>
+<rect x="840" y="240" width="120" height="120" fill="white"/>
+<rect x="0" y="360" width="120" height="120" fill="white"/>
+<rect x="840" y="360" width="120" height="120" fill="white"/>
+<rect x="0" y="480" width="120" height="120" fill="white"/>
+<rect x="240" y="480" width="120" height="120" fill="white"/>
+<rect x="600" y="480" width="120" height="120" fill="white"/>
+<rect x="840" y="480" width="120" height="120" fill="white"/>
+<rect x="0" y="600" width="120" height="120" fill="white"/>
+<rect x="360" y="600" width="120" height="120" fill="white"/>
+<rect x="480" y="600" width="120" height="120" fill="white"/>
+<rect x="840" y="600" width="120" height="120" fill="white"/>
+<rect x="120" y="720" width="120" height="120" fill="white"/>
+<rect x="720" y="720" width="120" height="120" fill="white"/>
+<rect x="240" y="840" width="120" height="120" fill="white"/>
+<rect x="360" y="840" width="120" height="120" fill="white"/>
+<rect x="480" y="840" width="120" height="120" fill="white"/>
+<rect x="600" y="840" width="120" height="120" fill="white"/>
+<path d="M0 0V960M0 0H960M120 0V960M0 120H960M240 0V960M0 240H960M360 0V960M0 360H960M480 0V960M0 480H960M600 0V960M0 600H960M720 0V960M0 720H960M840 0V960M0 840H960M960 0V960M0 960H960" stroke="#888" stroke-width="2"/>
+</svg>
